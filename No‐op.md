@@ -7,11 +7,10 @@
 而 no-op 可以解决这个问题，在 leader 上任的时候发起一个 no-op 的日志，并将其 replciate 到其他节点上，由于这个 no-op 日志的任期和当前任期相同，所以可以安全提交这个 no-op 日志，从而间接提交之前任期 pending 的日志到状态机中，可以让集群快速响应客户端的请求
 
 ### FIGURE 8
-
 Figure 8 描述的问题其实就是当前任期的 leader 去提交之前任期准备就绪的日志是会导致一些问题的。
 
 可以考虑在 figure 8c 中 leader S1 没有接收到新的请求，而是把 logIndex=2 的日志**复制到了大多数的节点**并将其**提交（提交之前任期的日志）**。而到 figure 8d 中 S5 由于其最后一条日志的 term=3，具有**最新的日志序列**当选为当前任期的 leader，此时 leader S5 会把 logIndex=2 的日志复制给其他节点，其他节点发现日志冲突就用接收到的日志覆盖原来的日志，最后导致 logIndex=2 的日志提交了两次
 
-<img src="/Users/beauuu/Library/Application Support/typora-user-images/截屏2025-09-29 09.36.40.png" alt="截屏2025-09-29 09.36.40" style="zoom:67%;" />
+<img width="504" height="566" alt="截屏2025-09-29 09 45 52" src="https://github.com/user-attachments/assets/8fb84153-93fd-49c0-b0c0-4a78ec14d5cf style="zoom:67%;" />
 
 这个问题其实在于 raft 的实现需要通过 **最新日志序列规则** 去保证选出来的 leader 一定具有所有已经提交的日志序列，所以不允许当前任期的 leader 直接提交之前任期已经就绪的日志。而 no-op 操作在 leader 刚上任的时候往日志序列中 append 一条当前任期的日志，就能避免上面描述的 leader S5 成为 leader 并覆盖已提交日志的问题
